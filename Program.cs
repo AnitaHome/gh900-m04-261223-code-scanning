@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.Data.Sqlite;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,21 +7,14 @@ const string ConnectionString = "Data Source=users.db";
 
 InitDb(ConnectionString);
 
-var allowedReports = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-{
-    ["summary"] = "Monthly Security Summary: 0 critical issues.",
-    ["audit"] = "Audit Log Status: All checks passed."
-};
-
 app.MapGet("/user", (HttpContext context) =>
 {
     var username = context.Request.Query["username"].ToString();
     using var conn = new SqliteConnection(ConnectionString);
     conn.Open();
     using var cmd = conn.CreateCommand();
-    // 安全寫法：使用參數化查詢防止 SQL Injection
-    cmd.CommandText = "SELECT id, username, role FROM users WHERE username = $username";
-    cmd.Parameters.AddWithValue("$username", username);
+    // 刻意引入漏洞 1：直接拼接使用者輸入導致 SQL Injection（CWE-89）
+    cmd.CommandText = "SELECT id, username, role FROM users WHERE username = '" + username + "'";
 
     using var reader = cmd.ExecuteReader();
     if (!reader.Read())
@@ -40,23 +32,19 @@ app.MapGet("/user", (HttpContext context) =>
 
 app.MapGet("/report", (HttpContext context) =>
 {
-    var reportKey = context.Request.Query["file"].ToString();
-    // 安全寫法：透過白名單查詢，避免直接使用外部路徑讀取檔案
-    if (!allowedReports.TryGetValue(reportKey, out var content))
-    {
-        return Results.NotFound(new { error = "Report not found" });
-    }
-
+    var fileName = context.Request.Query["file"].ToString();
+    // 刻意引入漏洞 2：未驗證外部路徑直接讀取檔案導致 Path Traversal（CWE-22）
+    var filePath = Path.Combine("reports", fileName);
+    var content = File.ReadAllText(filePath);
     return Results.Text(content);
 });
 
 app.MapGet("/greet", async (HttpContext context) =>
 {
     var name = context.Request.Query["name"].ToString();
-    // 安全寫法：輸出至 HTML 前進行編碼防止 XSS
-    var safeName = WebUtility.HtmlEncode(name);
+    // 刻意引入漏洞 3：未經編碼直接寫入 HTML 回應導致 Reflected XSS（CWE-79）
     context.Response.ContentType = "text/html; charset=utf-8";
-    await context.Response.WriteAsync($"<h1>Hello, {safeName}!</h1>");
+    await context.Response.WriteAsync("<h1>Hello, " + name + "!</h1>");
 });
 
 app.Run();
