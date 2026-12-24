@@ -20,7 +20,7 @@ app.MapGet("/user", (HttpContext context) =>
     using var conn = new SqliteConnection(ConnectionString);
     conn.Open();
     using var cmd = conn.CreateCommand();
-    // 安全寫法：使用參數化查詢防止 SQL Injection
+    // 修復 1：改回參數化查詢防止 SQL Injection
     cmd.CommandText = "SELECT id, username, role FROM users WHERE username = $username";
     cmd.Parameters.AddWithValue("$username", username);
 
@@ -41,7 +41,7 @@ app.MapGet("/user", (HttpContext context) =>
 app.MapGet("/report", (HttpContext context) =>
 {
     var reportKey = context.Request.Query["file"].ToString();
-    // 安全寫法：透過白名單查詢，避免直接使用外部路徑讀取檔案
+    // 修復 2：改回白名單查詢，避免外部輸入控制檔案路徑
     if (!allowedReports.TryGetValue(reportKey, out var content))
     {
         return Results.NotFound(new { error = "Report not found" });
@@ -53,7 +53,7 @@ app.MapGet("/report", (HttpContext context) =>
 app.MapGet("/greet", async (HttpContext context) =>
 {
     var name = context.Request.Query["name"].ToString();
-    // 安全寫法：輸出至 HTML 前進行編碼防止 XSS
+    // 修復 3：輸出至 HTML 前進行編碼防止 XSS
     var safeName = WebUtility.HtmlEncode(name);
     context.Response.ContentType = "text/html; charset=utf-8";
     await context.Response.WriteAsync($"<h1>Hello, {safeName}!</h1>");
