@@ -1,0 +1,48 @@
+name: "CodeQL Advanced"
+
+on:
+  push:
+    branches: ["main"]
+    # 僅修改文件或純文字檔案時跳過掃描，節省 Actions 額度
+    paths-ignore:
+      - "**/*.md"
+      - "**/*.txt"
+      - "docs/**"
+  pull_request:
+    branches: ["main"]
+    paths-ignore:
+      - "**/*.md"
+      - "**/*.txt"
+      - "docs/**"
+  schedule:
+    # 每週一 14:20 UTC 定期掃描預設分支
+    - cron: "20 14 * * 1"
+
+jobs:
+  analyze:
+    name: Analyze (csharp)
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: csharp
+          # 可依需求改為 autobuild、none 或 manual
+          build-mode: autobuild
+
+      # 若將 build-mode 改為 manual，請在此處加入自訂編譯步驟：
+      # - name: Manual build
+      #   run: |
+      #     dotnet restore
+      #     dotnet build --no-restore --no-incremental
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
